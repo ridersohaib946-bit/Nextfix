@@ -1,0 +1,51 @@
+[
+  {
+    "id": "1e7c9c6c-bfdb-4a5b-b7d0-b5a51b95e302",
+    "status": "ERRORED",
+    "platform": "ANDROID",
+    "error": {
+      "errorCode": "UNKNOWN_ERROR",
+      "message": "Unknown error. See logs of the Bundle JavaScript build phase for more information."
+    },
+    "artifacts": {},
+    "fingerprint": {
+      "id": "01a10f1d-3dc7-77aa-8688-257ccd556569",
+      "hash": "97993705b50c7623df1732df1df940af2a2f5778"
+    },
+    "initiatingActor": {
+      "id": "12954e5b-7ea7-4ebe-98a1-59a443bf09ff",
+      "displayName": "shk091"
+    },
+    "logFiles": [
+      "https://storage.googleapis.com/eas-workflows-production/logs/a81bf32f-bcb5-4ea3-a43a-a5fbb41e3d64/1e7c9c6c-bfdb-4a5b-b7d0-b5a51b95e302/2026-10-06T02%3A49%3A00Z-0c69e2e5-ce84-4a16-a2a9-2c689bc2de8a.txt?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=www-production%40exponentjs.iam.gserviceaccount.com%2F20261006%2Fauto%2Fstorage%2Fgoog4_request&X-Goog-Date=20261006T031212Z&X-Goog-Expires=900&X-Goog-SignedHeaders=host&X-Goog-Signature=302690e26f9fe6a19299a86944cec6ac7b6c4e120f17ace5386b7baab33f6b192e967901945c68d2b80b0d9e2d54422bf28a500e901fbdbb8cdda9aa9d05237d23589fe1dbdc19ff8f13c4c5a2cf18c8a07acc6225d76d30f00d302fdefe7cefc739df335790a3cfe702836346ef5501c3e7a947285c1598cbb816f4728516fe4708ac8a16e4d691885125af537531a61bddc446fa5255ee5450c36c6763e6b0bcc109effd0f7e9b04637ecb509bdf054ac265eb62a5b38bb3a09efdcf376682f199f280d5015168b6264c98c35ace55195efeb2e2b1e6366cc70478f58176dbcf008154ea3158d82d9a02d3169669d4683256ec625f67c6cb5f8180d3fdc90c"
+    ],
+    "app": {
+      "id": "a81bf32f-bcb5-4ea3-a43a-a5fbb41e3d64",
+      "name": "nestfix",
+      "slug": "nestfix",
+      "ownerAccount": {
+        "id": "304ea688-b6f8-44ac-a5d0-cd827fc2ebd5",
+        "name": "shk091"
+      }
+    },
+    "distribution": "INTERNAL",
+    "buildProfile": "preview",
+    "appIdentifier": "com.nestfix.app",
+    "sdkVersion": "57.0.0",
+    "appVersion": "1.0.0",
+    "appBuildVersion": "1",
+    "gitCommitHash": "1630d2832c1957aeaf705f28e7b0e15ae8aab39e",
+    "gitCommitMessage": "Add files via upload",
+    "priority": "NORMAL_PLUS",
+    "createdAt": "2026-10-06T02:48:56.991Z",
+    "updatedAt": "2026-10-06T02:49:50.218Z",
+    "completedAt": "2026-10-06T02:49:49.937Z",
+    "expirationDate": "2026-10-20T02:48:57.022Z",
+    "isForIosSimulator": false,
+    "metrics": {
+      "buildWaitTime": 3220,
+      "buildQueueTime": 4561,
+      "buildDuration": 45165
+    }
+  }
+]

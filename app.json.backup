@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "NestFix",
+    "slug": "nestfix",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "nestfix",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router",
+      "expo-location",
+      "expo-notifications",
+      "expo-document-picker"
+    ],
+    "android": {
+      "package": "com.nestfix.app",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "POST_NOTIFICATIONS",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
+    },
+    "ios": {
+      "bundleIdentifier": "com.nestfix.app"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "a81bf32f-bcb5-4ea3-a43a-a5fbb41e3d64"
+      },
+      "router": {}
+    },
+    "owner": "shk091"
+  }
+}

@@ -1,0 +1,24 @@
+env: load .env
+env: export EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY EXPO_PUBLIC_SUPABASE_URL
+Starting Metro Bundler
+
+Android Bundling failed 999ms node_modules/expo/AppEntry.js (611 modules)
+ ERROR  Error: /workspaces/Nextfix/App.tsx: Missing semicolon. (17:49)
+
+  15 |  const [session,setSession]=useState<any>(null),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[authRole,setAuthRole]=useState<'customer'|'professional'>('customer'),[role,setRole]=useState<Role>('customer'),[tab,setTab]=useState('Home'),[loading,setLoading]=useState(false)
+  16 |  useEffect(()=>{supabase.auth.getSession().then(({data})=>setSession(data.session));const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>subscription.unsubscribe()},[])
+> 17 |  useEffect(()=>{if(session)loadRole()},[session])async function notifyLocal(title:string,body:string){try{const p=await Notifications.getPermissionsAsync();if(p.status==='granted')await Notifications.scheduleNotificationAsync({content:{title,body},trigger:null})}catch{}}
+     |                                                  ^
+  18 |  async function loadRole(){const {data}=await supabase.from('profiles').select('role').eq('id',session.user.id).single();const r=(data?.role||'customer') as Role;setRole(r);setTab(r==='professional'?'Jobs':r==='admin'?'Admin':'Home')}
+  19 |  async function auth(signup=false){setLoading(true);const r=signup?await supabase.auth.signUp({email,password,options:{data:{role:authRole},emailRedirectTo:'nestfix://'}}):await supabase.auth.signInWithPassword({email,password});setLoading(false);if(r.error)Alert.alert('Account',r.error.message);else if(signup)Alert.alert('Account created','Confirm your email if required, then sign in.')}
+  20 |  if(role==='professional')return <ProfessionalApp session={session} tab={tab} setTab={setTab}/>
+
+SyntaxError: Error: /workspaces/Nextfix/App.tsx: Missing semicolon. (17:49)
+
+  15 |  const [session,setSession]=useState<any>(null),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[authRole,setAuthRole]=useState<'customer'|'professional'>('customer'),[role,setRole]=useState<Role>('customer'),[tab,setTab]=useState('Home'),[loading,setLoading]=useState(false)
+  16 |  useEffect(()=>{supabase.auth.getSession().then(({data})=>setSession(data.session));const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s));return()=>subscription.unsubscribe()},[])
+> 17 |  useEffect(()=>{if(session)loadRole()},[session])async function notifyLocal(title:string,body:string){try{const p=await Notifications.getPermissionsAsync();if(p.status==='granted')await Notifications.scheduleNotificationAsync({content:{title,body},trigger:null})}catch{}}
+     |                                                  ^
+  18 |  async function loadRole(){const {data}=await supabase.from('profiles').select('role').eq('id',session.user.id).single();const r=(data?.role||'customer') as Role;setRole(r);setTab(r==='professional'?'Jobs':r==='admin'?'Admin':'Home')}
+  19 |  async function auth(signup=false){setLoading(true);const r=signup?await supabase.auth.signUp({email,password,options:{data:{role:authRole},emailRedirectTo:'nestfix://'}}):await supabase.auth.signInWithPassword({email,password});setLoading(false);if(r.error)Alert.alert('Account',r.error.message);else if(signup)Alert.alert('Account created','Confirm your email if required, then sign in.')}
+  20 |  if(role==='professional')return <ProfessionalApp session={session} tab={tab} setTab={setTab}/>

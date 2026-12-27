@@ -22,6 +22,7 @@ export default function App(){
 
 
  async function auth(signup=false){setLoading(true);const r=signup?await supabase.auth.signUp({email,password,options:{data:{role:authRole},emailRedirectTo:'nestfix://'}}):await supabase.auth.signInWithPassword({email,password});setLoading(false);if(r.error)Alert.alert('Account',r.error.message);else if(signup)Alert.alert('Account created','Confirm your email if required, then sign in.')}
+ if(!session)return <Auth email={email} setEmail={setEmail} password={password} setPassword={setPassword} authRole={authRole} setAuthRole={setAuthRole} loading={loading} auth={auth}/>
  if(role==='professional')return <ProfessionalApp session={session} tab={tab} setTab={setTab}/>
  if(role==='admin')return <AdminApp session={session} tab={tab} setTab={setTab}/>
  return <CustomerApp session={session} tab={tab} setTab={setTab}/>

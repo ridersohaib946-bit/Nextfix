@@ -21,7 +21,8 @@
         }
       ],
       "expo-sqlite",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-font"
     ],
     "android": {
       "package": "com.nestfix.app",

@@ -1,6 +1,6 @@
 import * as SplashScreen from 'expo-splash-screen';
 import React,{useEffect,useState} from 'react'
-import {Alert,Image,KeyboardAvoidingView,Linking,ScrollView,StyleSheet,Text,TextInput,TouchableOpacity,View} from 'react-native'
+import {Alert,Image,KeyboardAvoidingView,Linking,ScrollView,StyleSheet,Text,TextInput,TouchableOpacity,View,ActivityIndicator,Animated,RefreshControl} from 'react-native'
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context'
 import {MaterialCommunityIcons as Icon} from '@expo/vector-icons'
 import * as Location from 'expo-location'
@@ -18,6 +18,13 @@ type Role='customer'|'professional'|'admin'
 function Tile({name,size=56}:{name:string,size?:number}){const [icon,color,bg]=look[name]||['tools',C.primary,'#E1F5EA'];return <View style={{width:size,height:size,borderRadius:16,backgroundColor:bg,alignItems:'center',justifyContent:'center'}}><Icon name={icon} size={size*0.5} color={color}/></View>}
 
 function Input({icon,right,...props}:any){return <View style={s.field}>{icon&&<Icon name={icon} size={20} color={C.muted}/>}<TextInput style={s.fieldText} placeholderTextColor={C.muted} {...props}/>{right}</View>}
+
+// Soft entrance used whenever a screen changes.
+function Fade({children}:any){const [v]=useState(()=>new Animated.Value(0));useEffect(()=>{Animated.timing(v,{toValue:1,duration:220,useNativeDriver:true}).start()},[]);return <Animated.View style={{opacity:v,transform:[{translateY:v.interpolate({inputRange:[0,1],outputRange:[10,0]})}]}}>{children}</Animated.View>}
+const Spinner=()=><ActivityIndicator size="large" color={C.primary} style={{marginTop:40}}/>
+
+// Pull down to reload: bumping "tick" rebuilds the visible screen with fresh data.
+function usePull(){const [tick,setTick]=useState(0),[pulling,setPulling]=useState(false);const pull=()=>{setPulling(true);setTick((t:number)=>t+1);setTimeout(()=>setPulling(false),700)};return {tick,pulling,pull}}
 
 function Nav({tab,setTab,items}:any){return <View style={s.nav}>{items.map(([name,icon]:any)=><TouchableOpacity key={name} style={s.navItem} onPress={()=>setTab(name)}><Icon name={tab===name?icon:`${icon}-outline`} size={24} color={tab===name?C.primary:C.muted}/><Text style={[s.navText,tab===name&&s.active]}>{name}</Text></TouchableOpacity>)}</View>}
 
@@ -49,6 +56,8 @@ function Auth(p:any){const [show,setShow]=useState(false);return <SafeAreaView s
 </ScrollView></KeyboardAvoidingView></SafeAreaView>}
 
 function CustomerApp({session,tab,setTab}:any){
+ const {tick,pulling,pull}=usePull()
+ useEffect(()=>{if(tick){loadPrices();loadOffer()}},[tick])
  const [problem,setProblem]=useState(''),[address,setAddress]=useState(''),[selectedService,setSelectedService]=useState(''),[pros,setPros]=useState<any[]>([]),[selectedPro,setSelectedPro]=useState<any>(null),[coords,setCoords]=useState<any>(null),[search,setSearch]=useState(''),[editAddress,setEditAddress]=useState(false),[showAll,setShowAll]=useState(false),[popular,setPopular]=useState<any[]>([]),[offer,setOffer]=useState<any>(null),[hideOffer,setHideOffer]=useState(false)
  useEffect(()=>{setupCustomer()},[])
  useEffect(()=>{if(tab==='Home')loadPrices()},[tab])
@@ -63,7 +72,7 @@ function CustomerApp({session,tab,setTab}:any){
  const shown=query?services.filter(([,n])=>n.toLowerCase().includes(query)):showAll?services:services.slice(0,3)
  const jobs=popular.filter(j=>!query||`${j.name} ${j.service}`.toLowerCase().includes(query))
  const home=tab==='Home'
- return <SafeAreaView edges={['top','left','right']} style={[s.app,home&&{backgroundColor:C.dark}]}><StatusBar style={home?'light':'dark'}/><ScrollView style={{backgroundColor:C.bg}} contentContainerStyle={home?{paddingBottom:30}:s.page} keyboardShouldPersistTaps="handled">
+ return <SafeAreaView edges={['top','left','right']} style={[s.app,home&&{backgroundColor:C.dark}]}><StatusBar style={home?'light':'dark'}/><ScrollView key={tab} style={{backgroundColor:C.bg}} contentContainerStyle={home?{paddingBottom:30}:s.page} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={pulling} onRefresh={pull} colors={[C.primary]}/>}>
  {home&&<>
   <View style={s.head}>
    <View style={s.rowBetween}><TouchableOpacity style={s.location} onPress={()=>setEditAddress(!editAddress)}><Icon name="map-marker" size={20} color={C.accent}/><View style={{flex:1}}><Text style={s.headSmall}>Service at</Text><Text style={s.headPlace} numberOfLines={1}>{address||'Add your address'}</Text></View></TouchableOpacity><Text style={s.headBrand}>Next<Text style={{color:C.accent}}>Fix</Text></Text></View>
@@ -80,8 +89,8 @@ function CustomerApp({session,tab,setTab}:any){
   </View>
  </>}
  {tab==='Pros'&&<Professionals service={selectedService} pros={pros} choose={setSelectedPro} back={()=>setTab('Home')}/>}
- {tab==='Bookings'&&<Bookings userId={session.user.id}/>}
- {tab==='Profile'&&<Profile userId={session.user.id} email={session.user.email} onBookings={()=>setTab('Bookings')} onAddress={()=>{setEditAddress(true);setTab('Home')}}/>}
+ {tab==='Bookings'&&<Fade key={tick}><Bookings userId={session.user.id}/></Fade>}
+ {tab==='Profile'&&<Fade key={tick}><Profile userId={session.user.id} email={session.user.email} onBookings={()=>setTab('Bookings')} onAddress={()=>{setEditAddress(true);setTab('Home')}}/></Fade>}
  </ScrollView>
  <SafeAreaView edges={['bottom']} style={{backgroundColor:C.card}}><Nav tab={tab} setTab={setTab} items={[['Home','home'],['Bookings','clipboard-text'],['Profile','account']]}/></SafeAreaView>
  {selectedPro&&<KeyboardAvoidingView behavior="padding" style={s.overlay}><View style={s.sheet}><View style={s.rowBetween}><Text style={s.title}>Book service</Text><TouchableOpacity onPress={()=>setSelectedPro(null)}><Icon name="close" size={26} color={C.muted}/></TouchableOpacity></View><View style={s.proCard}><Tile name={selectedService} size={48}/><View style={{flex:1}}><Text style={s.bold}>{selectedPro.business_name||'Professional'}</Text><Text style={s.muted}>★ {selectedPro.rating} • {selectedPro.jobs_completed} jobs</Text></View><Text style={s.price}>₹{selectedPro.hourly_rate||'—'}</Text></View><Input icon="tools" placeholder="What needs fixing?" value={problem} onChangeText={setProblem}/><Input icon="map-marker" placeholder="Service address / landmark" value={address} onChangeText={setAddress}/>{offer&&<Text style={s.offerNote}>First booking offer: {offer.title}</Text>}<TouchableOpacity style={s.btn} onPress={()=>createBooking(selectedPro)}><Text style={s.btnText}>Request professional</Text></TouchableOpacity></View></KeyboardAvoidingView>}
@@ -92,7 +101,7 @@ function Professionals({service,pros,choose,back}:any){return <><TouchableOpacit
 
 function arriving(at:string){const m=Math.ceil((new Date(at).getTime()-Date.now())/60000);return m>0?`Arriving in ${m} min`:'Arriving any moment'}
 
-function Bookings({userId}:any){const [rows,setRows]=useState<any[]>([]);useEffect(()=>{load();const t=setInterval(load,20000);return()=>clearInterval(t)},[userId]);async function load(){const get=(cols:string)=>supabase.from('bookings').select(cols).eq('customer_id',userId).order('created_at',{ascending:false});let res:any=await get('*, professional_name');if(res.error)res=await get('*');if(!res.error)setRows(res.data||[])}return <><Text style={s.title}>Your bookings</Text>{rows.length===0?<Text style={s.muted}>No bookings yet.</Text>:rows.map(r=><View style={s.booking} key={r.id}><Text style={s.cardText}>{r.service_type}</Text>{['accepted','on_the_way'].includes(r.status)&&!!r.eta_at&&<View style={s.eta}><Icon name="moped" size={30} color="#fff"/><View style={{flex:1}}><Text style={s.etaTime}>{arriving(r.eta_at)}</Text><Text style={s.etaSub}>{r.status==='accepted'?'Your worker accepted the job':'Your worker is on the way'}</Text></View></View>}<Text style={s.muted}>{r.problem}</Text><Text style={s.muted}>{r.professional_name||'Waiting for professional'}</Text><Text style={s.muted}>📍 {r.address||'Address not set'}</Text><Text style={s.status}>{r.status.replace('_',' ')}</Text>{r.status==='completed'&&<Text style={s.muted}>Pay the professional directly by cash or UPI.</Text>}</View>)}</>}
+function Bookings({userId}:any){const [rows,setRows]=useState<any[]>([]),[ready,setReady]=useState(false);useEffect(()=>{load();const t=setInterval(load,20000);return()=>clearInterval(t)},[userId]);async function load(){const get=(cols:string)=>supabase.from('bookings').select(cols).eq('customer_id',userId).order('created_at',{ascending:false});let res:any=await get('*, professional_name');if(res.error)res=await get('*');if(!res.error)setRows(res.data||[]);setReady(true)}return <><Text style={s.title}>Your bookings</Text>{!ready?<Spinner/>:rows.length===0?<Text style={s.muted}>No bookings yet.</Text>:rows.map(r=><View style={s.booking} key={r.id}><Text style={s.cardText}>{r.service_type}</Text>{['accepted','on_the_way'].includes(r.status)&&!!r.eta_at&&<View style={s.eta}><Icon name="moped" size={30} color="#fff"/><View style={{flex:1}}><Text style={s.etaTime}>{arriving(r.eta_at)}</Text><Text style={s.etaSub}>{r.status==='accepted'?'Your worker accepted the job':'Your worker is on the way'}</Text></View></View>}<Text style={s.muted}>{r.problem}</Text><Text style={s.muted}>{r.professional_name||'Waiting for professional'}</Text><Text style={s.muted}>📍 {r.address||'Address not set'}</Text><Text style={s.status}>{r.status.replace('_',' ')}</Text>{r.status==='completed'&&<Text style={s.muted}>Pay the professional directly by cash or UPI.</Text>}</View>)}</>}
 
 function Row({icon,label,sub,onPress}:any){return <TouchableOpacity style={s.menuRow} onPress={onPress}><Icon name={icon} size={24} color={C.muted}/><View style={{flex:1}}><Text style={s.menuText}>{label}</Text>{!!sub&&<Text style={s.muted}>{sub}</Text>}</View><Icon name="chevron-right" size={24} color={C.text}/></TouchableOpacity>}
 
@@ -125,6 +134,8 @@ function Metric({value,label}:any){return <View style={s.metric}><Text style={s.
 function ProfessionalApp({session,tab,setTab}:any){
  const [me,setMe]=useState<any>(null),[loaded,setLoaded]=useState(false),[editing,setEditing]=useState(false),[busy,setBusy]=useState(false),[done,setDone]=useState<any[]>([]),[offered,setOffered]=useState<string[]>([])
  const userId=session.user.id
+ const {tick,pulling,pull}=usePull()
+ useEffect(()=>{if(tick)loadMe()},[tick])
  useEffect(()=>{loadMe();const t=setInterval(loadMe,20000);return()=>clearInterval(t)},[tab,editing])
  async function loadMe(){const {data,error}=await supabase.from('professional_profiles').select('*').eq('id',userId).maybeSingle();if(!error){setMe(data);setLoaded(true)}
   const jobs=await supabase.from('bookings').select('*').eq('professional_id',userId).eq('status','completed').order('created_at',{ascending:false});if(!jobs.error)setDone(jobs.data||[])
@@ -133,19 +144,19 @@ function ProfessionalApp({session,tab,setTab}:any){
  const status=me?.verification_status
  const [icon,label,color]=badge[status]||['account-alert-outline','Profile not complete','#FFD166']
  const online=!!me?.available,approved=status==='verified'
- const name=me?.business_name||'Welcome'
+ const name=me?.business_name||(loaded?'Welcome':'')
  const initials=name.split(' ').filter(Boolean).slice(0,2).map((w:string)=>w[0].toUpperCase()).join('')
  const today=done.filter(r=>doneOn(r)>=daysAgo(0))
  const rating=Number(me?.rating)>0?`★ ${me.rating}`:'New'
  const page=tab==='Earnings'||tab==='Profile'?tab:'Jobs'
  const edit=()=>{setTab('Profile');setEditing(true)}
  const Step=({ok,text,sub}:any)=><View style={s.checkRow}><Icon name={ok?'check-circle':'circle-outline'} size={24} color={ok?C.primary:C.muted}/><View style={{flex:1}}><Text style={s.bold}>{text}</Text><Text style={s.muted}>{sub}</Text></View></View>
- return <SafeAreaView edges={['top','left','right']} style={[s.app,{backgroundColor:C.dark}]}><StatusBar style="light"/><ScrollView style={{backgroundColor:C.bg}} contentContainerStyle={{paddingBottom:30}} keyboardShouldPersistTaps="handled">
+ return <SafeAreaView edges={['top','left','right']} style={[s.app,{backgroundColor:C.dark}]}><StatusBar style="light"/><ScrollView key={page+editing} style={{backgroundColor:C.bg}} contentContainerStyle={{paddingBottom:30}} keyboardShouldPersistTaps="handled" refreshControl={editing?undefined:<RefreshControl refreshing={pulling} onRefresh={pull} colors={[C.primary]}/>}>
   <View style={s.partnerHead}>
    <View style={s.userRowTight}><View style={s.initials}><Text style={s.initialsText}>{initials}</Text></View><View style={{flex:1}}><Text style={s.proName} numberOfLines={1}>{name}</Text><Text style={s.headSmall} numberOfLines={1}>{offered.length?offered.join(' • '):'NextFix Partner'}</Text><View style={s.badge}><Icon name={icon} size={14} color={color}/><Text style={[s.badgeText,{color}]}>{label}</Text></View></View></View>
    {page==='Jobs'&&<TouchableOpacity style={s.duty} disabled={busy||!loaded} onPress={toggle}><View style={[s.dot,{backgroundColor:online?C.primary:'#B7C2BD'}]}/><View style={{flex:1}}><Text style={s.bold}>{online?'You are online':'You are offline'}</Text><Text style={s.muted}>{online?'Customers can book you':'Turn on to receive jobs'}</Text></View><Icon name={online?'toggle-switch':'toggle-switch-off-outline'} size={46} color={online?C.primary:C.muted}/></TouchableOpacity>}
   </View>
-  <View style={s.body}>
+  <View style={s.body}>{!loaded?<Spinner/>:<Fade key={tick}>
    {page==='Jobs'&&<>
     <View style={s.metrics}><Metric value={`₹${total(today)}`} label="Today's earnings"/><Metric value={today.length} label="Jobs today"/><Metric value={rating} label="Rating"/></View>
     {loaded&&!approved&&<Section title="GET STARTED"><Step ok={!!me} text="Add your details and ID" sub={me?'Submitted':'Takes a few minutes'}/><Step ok={false} text="Admin approval" sub={status==='rejected'?me.verification_note:me?'We are checking your documents':'After you submit'}/><Step ok={false} text="Go online" sub="Start receiving jobs"/>{(!me||status==='rejected')&&<TouchableOpacity style={s.btn} onPress={edit}><Text style={s.btnText}>{me?'Fix my documents':'Complete profile'}</Text></TouchableOpacity>}</Section>}
@@ -168,7 +179,7 @@ function ProfessionalApp({session,tab,setTab}:any){
     <TouchableOpacity style={s.signOut} onPress={()=>supabase.auth.signOut()}><Icon name="logout" size={20} color="#B42318"/><Text style={s.rejectText}>Sign out</Text></TouchableOpacity>
    </>}
    {page==='Profile'&&editing&&<><TouchableOpacity style={s.backRow} onPress={()=>setEditing(false)}><Icon name="arrow-left" size={24} color={C.text}/><Text style={s.bold}>Back</Text></TouchableOpacity><ProfessionalProfile userId={userId}/></>}
-  </View>
+  </Fade>}</View>
  </ScrollView><SafeAreaView edges={['bottom']} style={{backgroundColor:C.card}}><Nav tab={page} setTab={(t:string)=>{setEditing(false);setTab(t)}} items={[['Jobs','clipboard-text'],['Earnings','wallet'],['Profile','account']]}/></SafeAreaView></SafeAreaView>}
 
 function Earnings({done}:any){
@@ -184,9 +195,9 @@ const steps:any={requested:['New request','accepted','Accept job'],accepted:['Ac
 function travelMinutes(a:number,b:number,c:number,d:number){const r=(x:number)=>x*Math.PI/180;const h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;const km=12742*Math.asin(Math.sqrt(h));return Math.max(5,Math.ceil(km*1.4*3+3))}
 
 function ProfessionalJobs({userId,onChange}:any){
- const [rows,setRows]=useState<any[]>([]),[view,setView]=useState('New'),[asking,setAsking]=useState(''),[suggest,setSuggest]=useState(0),[closing,setClosing]=useState(''),[amount,setAmount]=useState('')
+ const [rows,setRows]=useState<any[]>([]),[view,setView]=useState('New'),[asking,setAsking]=useState(''),[suggest,setSuggest]=useState(0),[closing,setClosing]=useState(''),[amount,setAmount]=useState(''),[ready,setReady]=useState(false)
  useEffect(()=>{load();const t=setInterval(load,20000);return()=>clearInterval(t)},[userId])
- async function load(){const {data,error}=await supabase.from('bookings').select('*').eq('professional_id',userId).order('created_at',{ascending:false});if(!error)setRows(data||[])}
+ async function load(){const {data,error}=await supabase.from('bookings').select('*').eq('professional_id',userId).order('created_at',{ascending:false});if(!error)setRows(data||[]);setReady(true)}
  async function askTime(r:any){setAsking(r.id);setSuggest(0);if(!r.latitude||!r.longitude)return;try{const perm=await Location.requestForegroundPermissionsAsync();if(perm.status!=='granted')return;const {coords}=await Location.getCurrentPositionAsync({});setSuggest(travelMinutes(coords.latitude,coords.longitude,r.latitude,r.longitude))}catch{}}
  async function setStatus(id:string,status:string,minutes?:number,paid?:number){const changes:any={status};if(paid!==undefined){changes.final_price=paid}if(minutes)changes.eta_at=new Date(Date.now()+minutes*60000).toISOString();const {error}=await supabase.from('bookings').update(changes).eq('id',id);if(!error){setAsking('');setClosing('')}if(error)Alert.alert('Job',error.message);else{if(status==='accepted')setView('Active');load();onChange()}}
  function complete(r:any){if(!/^[0-9]+$/.test(amount.trim()))return Alert.alert('Amount','Enter the amount the customer paid, in rupees.');setStatus(r.id,'completed',undefined,Number(amount))}
@@ -194,7 +205,7 @@ function ProfessionalJobs({userId,onChange}:any){
  const groups:any={New:['requested','matched'],Active:['accepted','on_the_way','in_progress'],Done:['completed','cancelled']}
  const list=rows.filter(r=>groups[view].includes(r.status))
  return <><View style={s.segment}>{Object.keys(groups).map(g=><TouchableOpacity key={g} style={[s.segItem,view===g&&s.segOn]} onPress={()=>setView(g)}><Text style={[s.segText,view===g&&{color:'#fff'}]}>{g} ({rows.filter(r=>groups[g].includes(r.status)).length})</Text></TouchableOpacity>)}</View>
- {list.length===0?<View style={s.empty}><Icon name="clipboard-clock-outline" size={64} color={C.muted}/><Text style={s.muted}>No {view.toLowerCase()} jobs right now.</Text></View>:list.map(r=>{const [label,next,action]=steps[r.status]||[r.status];return <View style={s.jobCard} key={r.id}>
+ {!ready?<Spinner/>:list.length===0?<View style={s.empty}><Icon name="clipboard-clock-outline" size={64} color={C.muted}/><Text style={s.muted}>No {view.toLowerCase()} jobs right now.</Text></View>:list.map(r=>{const [label,next,action]=steps[r.status]||[r.status];return <View style={s.jobCard} key={r.id}>
   <View style={s.userRowTight}><Tile name={r.service_type} size={46}/><View style={{flex:1}}><Text style={s.bold}>{r.service_type}</Text><Text style={s.status2}>{label}</Text></View>{!!r.estimated_price&&<Text style={s.price}>₹{r.estimated_price}</Text>}</View>
   <Text style={s.jobText}>{r.problem}</Text>
   <View style={s.place}><Icon name="map-marker-outline" size={18} color={C.muted}/><Text style={[s.muted,{flex:1}]}>{r.address||'Customer location saved'}</Text></View>

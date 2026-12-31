@@ -25,7 +25,7 @@
       "expo-font"
     ],
     "android": {
-      "package": "com.nestfix.app",
+      "package": "com.nextfix.app",
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
@@ -35,7 +35,7 @@
       ]
     },
     "ios": {
-      "bundleIdentifier": "com.nestfix.app"
+      "bundleIdentifier": "com.nextfix.app"
     },
     "extra": {
       "eas": {

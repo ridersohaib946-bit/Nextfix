@@ -157,6 +157,11 @@ function Bookings({userId}:any){
 
 function Row({icon,label,sub,onPress}:any){return <TouchableOpacity style={s.menuRow} onPress={onPress}><Icon name={icon} size={24} color={C.muted}/><View style={{flex:1}}><Text style={s.menuText}>{label}</Text>{!!sub&&<Text style={s.muted}>{sub}</Text>}</View><Icon name="chevron-right" size={24} color={C.text}/></TouchableOpacity>}
 
+function deleteAccount(userId:string){Alert.alert('Delete account','Your account, details and bookings will be removed for good. This cannot be undone.',[{text:'Keep my account'},{text:'Delete',onPress:async()=>{const {error}=await supabase.rpc('delete_my_account');if(error)return Alert.alert('Delete account',error.message)
+ // ID photos can only be removed once the worker record is gone.
+ const files=await supabase.storage.from('kyc-documents').list(userId);if(files.data?.length)await supabase.storage.from('kyc-documents').remove(files.data.map((f:any)=>`${userId}/${f.name}`))
+ await supabase.auth.signOut({scope:'local'});Alert.alert('Account deleted','Your NextFix account has been removed.')}}])}
+
 function Back({title,onPress}:any){return <TouchableOpacity style={s.backRow} onPress={onPress}><Icon name="arrow-left" size={24} color={C.text}/><Text style={s.title}>{title}</Text></TouchableOpacity>}
 
 function PersonalDetails({userId,email,onBack}:any){
@@ -210,6 +215,7 @@ function Profile({userId,email,onBookings,onAddressSaved}:any){
  <Row icon="shield-check-outline" label="Safety" onPress={()=>setPage('safety')}/>
  <Row icon="information-outline" label="About NextFix" onPress={()=>setPage('about')}/>
  <Row icon="logout" label="Sign out" onPress={signOut}/>
+ {onBookings&&<Row icon="delete-outline" label="Delete account" onPress={()=>deleteAccount(userId)}/>}
  {onBookings&&<TouchableOpacity style={s.earn} onPress={()=>Alert.alert('Earn with NextFix','Sign out, tap Create new account, and choose "I want to work". Use a different email.',[{text:'Not now'},{text:'Sign out',onPress:()=>supabase.auth.signOut()}])}><View style={{flex:1}}><Text style={s.bold}>Earn money with NextFix</Text><Text style={s.muted}>Become a professional</Text></View><Icon name="account-hard-hat" size={52} color={C.primary}/></TouchableOpacity>}
  </>}
 
@@ -273,6 +279,7 @@ function ProfessionalApp({session,tab,setTab}:any){
      <Row icon="shield-check-outline" label="Safety" sub="Stay safe on the job" onPress={()=>Alert.alert('Safety','Never share your password. Do not enter a home if you feel unsafe.')}/>
     </Section>
     <TouchableOpacity style={s.signOut} onPress={()=>supabase.auth.signOut()}><Icon name="logout" size={20} color="#B42318"/><Text style={s.rejectText}>Sign out</Text></TouchableOpacity>
+    <TouchableOpacity style={s.secondary} onPress={()=>deleteAccount(userId)}><Text style={s.rejectText}>Delete account</Text></TouchableOpacity>
    </>}
    {page==='Profile'&&editing&&<><TouchableOpacity style={s.backRow} onPress={()=>setEditing(false)}><Icon name="arrow-left" size={24} color={C.text}/><Text style={s.bold}>Back</Text></TouchableOpacity><ProfessionalProfile userId={userId}/></>}
   </Fade>}</View>

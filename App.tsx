@@ -7,6 +7,7 @@ import * as Location from 'expo-location'
 import * as DocumentPicker from 'expo-document-picker'
 import {StatusBar} from 'expo-status-bar'
 import {supabase} from './lib/supabase'
+import {Policies} from './lib/policies'
 import {Wallet} from './lib/wallet'
 import {DialogHost} from './lib/dialog'
 
@@ -59,12 +60,14 @@ function Auth(p:any){
   <View style={s.authCard}><Fade key={mode}>
   {mode==='welcome'&&<><Text style={s.title}>Welcome</Text><Text style={s.muted}>Book home services, or earn as a NextFix professional.</Text>
    <TouchableOpacity style={s.btn} onPress={()=>setMode('signup')}><Text style={s.btnText}>Create new account</Text></TouchableOpacity>
-   <TouchableOpacity style={s.secondary} onPress={()=>setMode('signin')}><Text style={s.secondaryText}>I already have an account</Text></TouchableOpacity></>}
+   <TouchableOpacity style={s.secondary} onPress={()=>setMode('signin')}><Text style={s.secondaryText}>I already have an account</Text></TouchableOpacity>
+   <Policies signup/></>}
   {mode==='signin'&&<><Text style={s.title}>Sign in</Text>
    <Input icon="email-outline" placeholder="Email" autoCapitalize="none" keyboardType="email-address" value={p.email} onChangeText={p.setEmail}/>
    <Input icon="lock-outline" placeholder="Password" secureTextEntry={!show} autoCapitalize="none" value={p.password} onChangeText={p.setPassword} right={eye}/>
    <TouchableOpacity style={s.btn} disabled={p.loading} onPress={()=>p.auth(false)}><Text style={s.btnText}>{p.loading?'Please wait…':'Sign in'}</Text></TouchableOpacity>
-   <TouchableOpacity style={s.secondary} onPress={()=>setMode('signup')}><Text style={s.secondaryText}>New here? Create account</Text></TouchableOpacity></>}
+   <TouchableOpacity style={s.secondary} onPress={()=>setMode('signup')}><Text style={s.secondaryText}>New here? Create account</Text></TouchableOpacity>
+   <Policies signup/></>}
   {mode==='signup'&&<><Text style={s.title}>Create account</Text>{roleSwitch}
    <Input icon="account-outline" placeholder="Full name" value={name} onChangeText={setName}/>
    <Input icon="phone-outline" placeholder="10 digit mobile number" keyboardType="phone-pad" maxLength={10} value={phone} onChangeText={setPhone}/>
@@ -72,6 +75,7 @@ function Auth(p:any){
    <Input icon="lock-outline" placeholder="Password, 8 or more characters" secureTextEntry={!show} autoCapitalize="none" value={p.password} onChangeText={p.setPassword} right={eye}/>
    <Input icon="lock-check-outline" placeholder="Type the password again" secureTextEntry={!show} autoCapitalize="none" value={again} onChangeText={setAgain}/>
    {pro&&<Text style={s.offerNote}>After signing in, add your work details and ID for approval.</Text>}
+   <Policies worker={pro} signup/>
    <TouchableOpacity style={s.btn} disabled={p.loading} onPress={create}><Text style={s.btnText}>{p.loading?'Please wait…':'Create account'}</Text></TouchableOpacity>
    <TouchableOpacity style={s.secondary} onPress={()=>setMode('signin')}><Text style={s.secondaryText}>I already have an account</Text></TouchableOpacity></>}
   </Fade></View>
@@ -216,6 +220,7 @@ function Profile({userId,email,onBookings,onAddressSaved}:any){
  {onBookings&&<Row icon="cash-multiple" label="Payment" sub="Cash or UPI after work" onPress={()=>setPage('payment')}/>}
  <Row icon="shield-check-outline" label="Safety" onPress={()=>setPage('safety')}/>
  <Row icon="information-outline" label="About NextFix" onPress={()=>setPage('about')}/>
+ {onBookings&&<Policies/>}
  <Row icon="logout" label="Sign out" onPress={signOut}/>
  {onBookings&&<Row icon="delete-outline" label="Delete account" onPress={()=>deleteAccount(userId)}/>}
  {onBookings&&<TouchableOpacity style={s.earn} onPress={()=>Alert.alert('Earn with NextFix','Sign out, tap Create new account, and choose "I want to work". Use a different email.',[{text:'Not now'},{text:'Sign out',onPress:()=>supabase.auth.signOut()}])}><View style={{flex:1}}><Text style={s.bold}>Earn money with NextFix</Text><Text style={s.muted}>Become a professional</Text></View><Icon name="account-hard-hat" size={52} color={C.primary}/></TouchableOpacity>}
@@ -267,7 +272,7 @@ function ProfessionalApp({session,tab,setTab}:any){
    {page==='Profile'&&!editing&&!personal&&<>
     <View style={s.metrics}><Metric value={rating} label="Rating"/><Metric value={done.length} label="Jobs done"/><Metric value={me?.years_experience||0} label="Years"/></View>
     {me?.pending_rate!=null&&<Text style={s.offerNote}>New rate ₹{me.pending_rate} is waiting for admin approval.</Text>}
-    <Section title="MY ACCOUNT">
+    <Wallet done={done}/><Section title="MY ACCOUNT">
      <Row icon="account-outline" label="Personal details" sub="Name, phone and city" onPress={()=>setPersonal(true)}/>
     </Section>
     <Section title="MY WORK">
@@ -279,6 +284,7 @@ function ProfessionalApp({session,tab,setTab}:any){
     <Section title="HELP AND SAFETY">
      <Row icon="cash-multiple" label="How you get paid" sub="Cash or UPI from the customer" onPress={()=>Alert.alert('Payments','Collect payment from the customer by cash or UPI after the work is done.')}/>
      <Row icon="shield-check-outline" label="Safety" sub="Stay safe on the job" onPress={()=>Alert.alert('Safety','Never share your password. Do not enter a home if you feel unsafe.')}/>
+     <Policies worker/><Row icon="delete-outline" label="Delete account" onPress={()=>deleteAccount(userId)}/>
     </Section>
     <TouchableOpacity style={s.signOut} onPress={()=>supabase.auth.signOut()}><Icon name="logout" size={20} color="#B42318"/><Text style={s.rejectText}>Sign out</Text></TouchableOpacity>
     <TouchableOpacity style={s.secondary} onPress={()=>deleteAccount(userId)}><Text style={s.rejectText}>Delete account</Text></TouchableOpacity>

@@ -10,10 +10,11 @@ export function Wallet({done}:{done:any[]}){
  const earned=month.reduce((t,r)=>t+Number(r.final_price??r.estimated_price??0),0)
  const charges=jobs.reduce((t,r)=>t+Number(r.commission||0)+Number(r.booking_fee||0),0)
  const due=paid===null?null:Math.max(0,Math.round((charges-paid)*100)/100)
- return <View style={s.row}>
+ return <><View style={s.row}>
   <View style={s.card}><Text style={s.small}>Earned this month</Text><Text style={s.big}>₹{earned}</Text><Text style={s.small}>{month.length} jobs</Text></View>
   <View style={s.card}><Text style={s.small}>To pay NextFix</Text><Text style={s.big}>{due===null?'…':`₹${due}`}</Text><Text style={s.small}>Pay every 3 days</Text></View>
  </View>
+ <Text style={s.warn}>Pay your NextFix dues every 3 days. If you do not pay, your account may be suspended and NextFix may take legal action to recover the amount.</Text></>
 }
 
-const s=StyleSheet.create({row:{flexDirection:'row',gap:12,marginBottom:14},card:{flex:1,backgroundColor:'#063B2E',borderRadius:18,padding:16},small:{color:'#CDE5DA',fontSize:13,marginTop:4},big:{color:'#fff',fontSize:28,fontWeight:'900',marginTop:4}})
+const s=StyleSheet.create({warn:{color:'#B3261E',backgroundColor:'#FDECEC',borderRadius:12,padding:12,marginBottom:14,fontSize:13,lineHeight:19},row:{flexDirection:'row',gap:12,marginBottom:14},card:{flex:1,backgroundColor:'#063B2E',borderRadius:18,padding:16},small:{color:'#CDE5DA',fontSize:13,marginTop:4},big:{color:'#fff',fontSize:28,fontWeight:'900',marginTop:4}})

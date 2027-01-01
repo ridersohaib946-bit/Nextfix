@@ -7,6 +7,8 @@ import * as Location from 'expo-location'
 import * as DocumentPicker from 'expo-document-picker'
 import {StatusBar} from 'expo-status-bar'
 import {supabase} from './lib/supabase'
+import {Wallet} from './lib/wallet'
+import {DialogHost} from './lib/dialog'
 
 const C={dark:'#063B30',primary:'#0E8A4F',accent:'#3DD68C',bg:'#F6F8F7',card:'#FFFFFF',text:'#10201B',muted:'#66756F',line:'#E4EBE8'}
 
@@ -28,7 +30,7 @@ function usePull(){const [tick,setTick]=useState(0),[pulling,setPulling]=useStat
 
 function Nav({tab,setTab,items}:any){return <View style={s.nav}>{items.map(([name,icon]:any)=><TouchableOpacity key={name} style={s.navItem} onPress={()=>setTab(name)}><Icon name={tab===name?icon:`${icon}-outline`} size={24} color={tab===name?C.primary:C.muted}/><Text style={[s.navText,tab===name&&s.active]}>{name}</Text></TouchableOpacity>)}</View>}
 
-export default function App(){return <SafeAreaProvider><Root/></SafeAreaProvider>}
+export default function App(){return <SafeAreaProvider><Root/><DialogHost/></SafeAreaProvider>}
 
 function Root(){
  useEffect(()=>{SplashScreen.hideAsync().catch(()=>{})},[])
@@ -84,7 +86,7 @@ function CustomerApp({session,tab,setTab}:any){
  useEffect(()=>{loadOffer()},[tab])
  async function loadOffer(){const {count,error}=await supabase.from('bookings').select('id',{count:'exact',head:true}).eq('customer_id',session.user.id).neq('status','cancelled');if(error||count!==0)return setOffer(null);const {data}=await supabase.from('app_offers').select('title,message,terms').eq('id',1).eq('active',true).maybeSingle();setOffer(data||null)}
  async function loadPrices(){const {data,error}=await supabase.from('service_prices').select('name,service,price').eq('active',true).order('id');if(error)console.log('Prices error:',error.message);else setPopular(data||[])}
- async function setupCustomer(){if(!session?.user?.id)return;const {data}=await supabase.from('customer_locations').select('*').eq('user_id',session.user.id).maybeSingle();if(data?.address)setAddress(data.address);const p=await Location.requestForegroundPermissionsAsync();if(p.status==='granted'){const l=await Location.getCurrentPositionAsync({});setCoords(l.coords);await supabase.from('customer_locations').upsert({user_id:session.user.id,latitude:l.coords.latitude,longitude:l.coords.longitude,address:data?.address||null,updated_at:new Date().toISOString()},{onConflict:'user_id'})}}
+ async function setupCustomer(){if(!session?.user?.id)return;const {data}=await supabase.from('customer_locations').select('*').eq('user_id',session.user.id).maybeSingle();if(data?.address)setAddress(data.address);try{const p=await Location.requestForegroundPermissionsAsync();if(p.status!=='granted')return;const l=await Location.getCurrentPositionAsync({});setCoords(l.coords);let found=data?.address||'';if(!found){const [g]=await Location.reverseGeocodeAsync(l.coords);found=g?.formattedAddress||[g?.name,g?.street,g?.district,g?.city,g?.postalCode].filter(Boolean).join(', ');setAddress((a:string)=>a||found)}await supabase.from('customer_locations').upsert({user_id:session.user.id,latitude:l.coords.latitude,longitude:l.coords.longitude,address:found||null,updated_at:new Date().toISOString()},{onConflict:'user_id'})}catch(e){console.log('Location error:',e)}}
  async function request(service:string,job=''){setSelectedService(service);setProblem(job);let q:any={p_service:service,p_radius_km:25};if(coords){q.p_lat=coords.latitude;q.p_lon=coords.longitude}const {data,error}=await supabase.rpc('marketplace_search',q);if(error)Alert.alert('Marketplace',error.message);else{setPros(data||[]);setTab('Pros')}}
  async function saveAddress(){const {error}=await supabase.from('customer_locations').upsert({user_id:session.user.id,address,latitude:coords?.latitude||null,longitude:coords?.longitude||null,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)Alert.alert('Address',error.message);else setEditAddress(false)}
  async function createBooking(pro:any){if(!problem.trim())return Alert.alert('Describe the problem','Tell the professional what needs fixing.');if(!address.trim())return Alert.alert('Address needed','Enter your service address.');await saveAddress();const {error}=await supabase.from('bookings').insert({customer_id:session.user.id,service_type:selectedService,problem:offer?`${problem} (Offer: ${offer.title})`:problem,professional_id:pro.id,status:'requested',estimated_price:pro.hourly_rate||null,address,latitude:coords?.latitude||null,longitude:coords?.longitude||null});if(error)Alert.alert('Booking',error.message);else{setSelectedPro(null);setProblem('');setOffer(null);Alert.alert('Request sent','Your request was sent to the professional.');setTab('Bookings')}}
@@ -105,7 +107,7 @@ function CustomerApp({session,tab,setTab}:any){
    {jobs.map(j=><TouchableOpacity key={j.name} style={s.job} onPress={()=>request(j.service,j.name)}><Tile name={j.service} size={44}/><View style={{flex:1}}><Text style={s.bold}>{j.name}</Text><Text style={s.muted}>Starts at ₹{j.price}</Text></View><View style={s.pill}><Text style={s.btnText}>Book</Text></View></TouchableOpacity>)}
    {shown.length===0&&jobs.length===0&&<Text style={s.muted}>No service matches your search.</Text>}
    <Text style={s.section}>How it works</Text>
-   <View style={s.steps}>{[['gesture-tap','Choose a service'],['account-hard-hat','Send request'],['cash','Pay after work']].map(([i,t]:any)=><View key={t} style={s.step}><Icon name={i} size={26} color={C.primary}/><Text style={s.stepText}>{t}</Text></View>)}</View>
+   <View style={s.steps}>{[['gesture-tap','Choose a service'],['account-hard-hat','Send request'],['cash','Pay after work']].map(([i,t]:any)=><TouchableOpacity key={t} style={s.step} onPress={()=>{if(i==='gesture-tap')setShowAll(true);else if(i==='account-hard-hat')setTab('Bookings');else Alert.alert('Pay after work','Pay the worker by cash or UPI after the job is done.')}}><Icon name={i} size={26} color={C.primary}/><Text style={s.stepText}>{t}</Text></TouchableOpacity>)}</View>
   </View>
  </>}
  {tab==='Pros'&&<Professionals service={selectedService} pros={pros} choose={setSelectedPro} back={()=>setTab('Home')}/>}
@@ -113,7 +115,7 @@ function CustomerApp({session,tab,setTab}:any){
  {tab==='Profile'&&<Fade key={tick}><Profile userId={session.user.id} email={session.user.email} onBookings={()=>setTab('Bookings')} onAddressSaved={setAddress}/></Fade>}
  </ScrollView>
  <SafeAreaView edges={['bottom']} style={{backgroundColor:C.card}}><Nav tab={tab} setTab={setTab} items={[['Home','home'],['Bookings','clipboard-text'],['Profile','account']]}/></SafeAreaView>
- {selectedPro&&<KeyboardAvoidingView behavior="padding" style={s.overlay}><View style={s.sheet}><View style={s.rowBetween}><Text style={s.title}>Book service</Text><TouchableOpacity onPress={()=>setSelectedPro(null)}><Icon name="close" size={26} color={C.muted}/></TouchableOpacity></View><View style={s.proCard}><Tile name={selectedService} size={48}/><View style={{flex:1}}><Text style={s.bold}>{selectedPro.business_name||'Professional'}</Text><Text style={s.muted}>★ {selectedPro.rating} • {selectedPro.jobs_completed} jobs</Text></View><Text style={s.price}>₹{selectedPro.hourly_rate||'—'}</Text></View><Input icon="tools" placeholder="What needs fixing?" value={problem} onChangeText={setProblem}/><Input icon="map-marker" placeholder="Service address / landmark" value={address} onChangeText={setAddress}/>{offer&&<Text style={s.offerNote}>First booking offer: {offer.title}</Text>}<TouchableOpacity style={s.btn} onPress={()=>createBooking(selectedPro)}><Text style={s.btnText}>Request professional</Text></TouchableOpacity></View></KeyboardAvoidingView>}
+ {selectedPro&&<KeyboardAvoidingView behavior="padding" style={s.overlay}><View style={s.sheet}><View style={s.rowBetween}><Text style={s.title}>Book service</Text><TouchableOpacity onPress={()=>setSelectedPro(null)}><Icon name="close" size={26} color={C.muted}/></TouchableOpacity></View><View style={s.proCard}><Tile name={selectedService} size={48}/><View style={{flex:1}}><Text style={s.bold}>{selectedPro.business_name||'Professional'}</Text><Text style={s.muted}>★ {selectedPro.rating} • {selectedPro.jobs_completed} jobs</Text></View><Text style={s.price}>₹{selectedPro.hourly_rate||'—'}</Text></View><Input icon="tools" placeholder="What needs fixing?" value={problem} onChangeText={setProblem}/><Input icon="map-marker" placeholder="Service address / landmark" value={address} onChangeText={setAddress}/>{offer&&<Text style={s.offerNote}>First booking offer: {offer.title}</Text>}<Text style={s.muted}>{offer?'Booking charge: free on your first booking':'Booking charge: ₹29, paid with the work amount'}</Text><TouchableOpacity style={s.btn} onPress={()=>createBooking(selectedPro)}><Text style={s.btnText}>Request professional</Text></TouchableOpacity></View></KeyboardAvoidingView>}
  {home&&offer&&!hideOffer&&<View style={s.popupWrap}><TouchableOpacity style={s.popupClose} onPress={()=>setHideOffer(true)}><Icon name="close" size={22} color={C.text}/></TouchableOpacity><View style={s.popup}><View style={s.popupTop}><Icon name="gift" size={72} color="#FFD166"/><Text style={s.popupKicker}>FIRST BOOKING OFFER</Text><Text style={s.popupTitle}>{offer.title}</Text></View><View style={s.popupBody}><Text style={s.popupMessage}>{offer.message}</Text>{!!offer.terms&&<Text style={s.popupTerms}>{offer.terms}</Text>}<TouchableOpacity style={s.btn} onPress={()=>setHideOffer(true)}><Text style={s.btnText}>Book a service</Text></TouchableOpacity></View></View></View>}
  </SafeAreaView>}
 
@@ -151,7 +153,7 @@ function Bookings({userId}:any){
    <Text style={s.muted}>{r.professional_name||'Waiting for professional'}</Text>
    <View style={s.place}><Icon name="map-marker-outline" size={18} color={C.muted}/><Text style={[s.muted,{flex:1}]}>{r.address||'Address not set'}</Text></View>
    {['accepted','on_the_way','in_progress'].includes(r.status)&&<CallButton id={r.id} label="Call worker"/>}
-   {r.status==='completed'&&<Text style={s.muted}>Pay the professional directly by cash or UPI.</Text>}
+   {r.status==='completed'&&<Text style={s.muted}>Pay the professional ₹{Number(r.final_price||0)+Number(r.booking_fee||0)} by cash or UPI{r.booking_fee>0?` (includes ₹${r.booking_fee} booking charge)`:''}.</Text>}
    {['requested','matched','accepted'].includes(r.status)&&<TouchableOpacity style={s.secondary} onPress={()=>cancel(r)}><Text style={s.rejectText}>Cancel booking</Text></TouchableOpacity>}
   </View>)}</>}
 
@@ -288,7 +290,7 @@ function ProfessionalApp({session,tab,setTab}:any){
 function Earnings({done}:any){
  const days=[6,5,4,3,2,1,0].map(n=>{const from=daysAgo(n),to=daysAgo(n-1);return {label:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][from.getDay()],sum:total(done.filter((r:any)=>doneOn(r)>=from&&doneOn(r)<to))}})
  const week=days.reduce((t,d)=>t+d.sum,0),top=Math.max(1,...days.map(d=>d.sum))
- return <><View style={s.earnCard}><Text style={s.earnSub}>Last 7 days</Text><Text style={s.earnBig}>₹{week}</Text><Text style={s.earnSub}>All time ₹{total(done)}</Text></View>
+ return <><Wallet done={done}/><View style={s.earnCard}><Text style={s.earnSub}>Last 7 days</Text><Text style={s.earnBig}>₹{week}</Text><Text style={s.earnSub}>All time ₹{total(done)}</Text></View>
   <View style={s.chart}>{days.map((d,i)=><View key={i} style={s.barCol}><Text style={s.barNum} numberOfLines={1}>{d.sum?`₹${d.sum}`:''}</Text><View style={[s.bar,{height:6+Math.round(d.sum/top*90)},!d.sum&&{backgroundColor:C.line}]}/><Text style={s.statLabel}>{d.label}</Text></View>)}</View>
   <Text style={s.group}>COMPLETED JOBS</Text>{done.length===0?<Text style={s.muted}>Your completed jobs will show here.</Text>:done.map((r:any)=><View style={s.line} key={r.id}><Tile name={r.service_type} size={42}/><View style={{flex:1}}><Text style={s.bold}>{r.service_type}</Text><Text style={s.muted}>{doneOn(r).toLocaleDateString()}</Text></View><Text style={s.price}>₹{money(r)}</Text></View>)}</>}
 
@@ -314,7 +316,7 @@ function ProfessionalJobs({userId,onChange}:any){
   <View style={s.place}><Icon name="map-marker-outline" size={18} color={C.muted}/><Text style={[s.muted,{flex:1}]}>{r.address||'Customer location saved'}</Text></View>
   {['accepted','on_the_way','in_progress'].includes(r.status)&&<CallButton id={r.id} label="Call customer"/>}
   {view!=='Done'&&<View style={s.actions}><TouchableOpacity style={s.lineBtn} onPress={()=>directions(r)}><Text style={s.secondaryText}>Directions</Text></TouchableOpacity>{next&&<TouchableOpacity style={s.smallBtn} onPress={()=>['accepted','on_the_way'].includes(next)?askTime(r):next==='completed'?(setClosing(r.id),setAmount(String(r.estimated_price||''))):setStatus(r.id,next)}><Text style={s.btnText}>{action}</Text></TouchableOpacity>}</View>}
-  {closing===r.id&&next==='completed'&&<><Text style={s.label}>How much did the customer pay?</Text><Input icon="currency-inr" keyboardType="numeric" placeholder="Amount" value={amount} onChangeText={setAmount}/><TouchableOpacity style={s.btn} onPress={()=>complete(r)}><Text style={s.btnText}>Mark completed</Text></TouchableOpacity></>}
+  {closing===r.id&&next==='completed'&&<><Text style={s.label}>Work amount{r.booking_fee>0?` (also collect ₹${r.booking_fee} booking charge)`:''}</Text><Input icon="currency-inr" keyboardType="numeric" placeholder="Amount" value={amount} onChangeText={setAmount}/><TouchableOpacity style={s.btn} onPress={()=>complete(r)}><Text style={s.btnText}>Mark completed</Text></TouchableOpacity></>}
   {asking===r.id&&['accepted','on_the_way'].includes(next)&&<><Text style={s.label}>When will you reach the customer?</Text>{suggest>0&&<Text style={s.muted}>About {suggest} min from where you are now.</Text>}<View style={s.chips}>{Array.from(new Set([suggest,10,15,30,45,60].filter(m=>m>0))).map(m=><TouchableOpacity key={m} style={[s.chip,m===suggest&&s.chipOn]} onPress={()=>setStatus(r.id,next,m)}><Text style={[s.chipText,m===suggest&&{color:'#fff'}]}>{m} min</Text></TouchableOpacity>)}</View></>}
   {['requested','accepted','on_the_way'].includes(r.status)&&<TouchableOpacity style={s.secondary} onPress={()=>Alert.alert('Decline job','Are you sure?',[{text:'No'},{text:'Yes, decline',onPress:()=>setStatus(r.id,'cancelled')}])}><Text style={s.rejectText}>Decline</Text></TouchableOpacity>}
  </View>})}</>}

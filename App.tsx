@@ -7,6 +7,8 @@ import * as Location from 'expo-location'
 import * as DocumentPicker from 'expo-document-picker'
 import {StatusBar} from 'expo-status-bar'
 import {supabase} from './lib/supabase'
+import {ForgotPassword} from './lib/reset'
+import {AdminHome} from './lib/admin'
 import {Policies} from './lib/policies'
 import {Wallet} from './lib/wallet'
 import {DialogHost} from './lib/dialog'
@@ -66,6 +68,7 @@ function Auth(p:any){
    <Input icon="email-outline" placeholder="Email" autoCapitalize="none" keyboardType="email-address" value={p.email} onChangeText={p.setEmail}/>
    <Input icon="lock-outline" placeholder="Password" secureTextEntry={!show} autoCapitalize="none" value={p.password} onChangeText={p.setPassword} right={eye}/>
    <TouchableOpacity style={s.btn} disabled={p.loading} onPress={()=>p.auth(false)}><Text style={s.btnText}>{p.loading?'Please wait…':'Sign in'}</Text></TouchableOpacity>
+   <ForgotPassword email={p.email}/>
    <TouchableOpacity style={s.secondary} onPress={()=>setMode('signup')}><Text style={s.secondaryText}>New here? Create account</Text></TouchableOpacity>
    <Policies signup/></>}
   {mode==='signup'&&<><Text style={s.title}>Create account</Text>{roleSwitch}
@@ -81,7 +84,9 @@ function Auth(p:any){
   </Fade></View>
  </ScrollView></KeyboardAvoidingView></SafeAreaView>}
 
+let sendingNow=false
 function CustomerApp({session,tab,setTab}:any){
+ const [sending,setSending]=useState(false)
  const {tick,pulling,pull}=usePull()
  useEffect(()=>{if(tick){loadPrices();loadOffer()}},[tick])
  const [problem,setProblem]=useState(''),[address,setAddress]=useState(''),[selectedService,setSelectedService]=useState(''),[pros,setPros]=useState<any[]>([]),[selectedPro,setSelectedPro]=useState<any>(null),[coords,setCoords]=useState<any>(null),[search,setSearch]=useState(''),[editAddress,setEditAddress]=useState(false),[showAll,setShowAll]=useState(false),[popular,setPopular]=useState<any[]>([]),[offer,setOffer]=useState<any>(null),[hideOffer,setHideOffer]=useState(false)
@@ -93,7 +98,8 @@ function CustomerApp({session,tab,setTab}:any){
  async function setupCustomer(){if(!session?.user?.id)return;const {data}=await supabase.from('customer_locations').select('*').eq('user_id',session.user.id).maybeSingle();if(data?.address)setAddress(data.address);try{const p=await Location.requestForegroundPermissionsAsync();if(p.status!=='granted')return;const l=await Location.getCurrentPositionAsync({});setCoords(l.coords);let found=data?.address||'';if(!found){const [g]=await Location.reverseGeocodeAsync(l.coords);found=g?.formattedAddress||[g?.name,g?.street,g?.district,g?.city,g?.postalCode].filter(Boolean).join(', ');setAddress((a:string)=>a||found)}await supabase.from('customer_locations').upsert({user_id:session.user.id,latitude:l.coords.latitude,longitude:l.coords.longitude,address:found||null,updated_at:new Date().toISOString()},{onConflict:'user_id'})}catch(e){console.log('Location error:',e)}}
  async function request(service:string,job=''){setSelectedService(service);setProblem(job);let q:any={p_service:service,p_radius_km:25};if(coords){q.p_lat=coords.latitude;q.p_lon=coords.longitude}const {data,error}=await supabase.rpc('marketplace_search',q);if(error)Alert.alert('Marketplace',error.message);else{setPros(data||[]);setTab('Pros')}}
  async function saveAddress(){const {error}=await supabase.from('customer_locations').upsert({user_id:session.user.id,address,latitude:coords?.latitude||null,longitude:coords?.longitude||null,updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)Alert.alert('Address',error.message);else setEditAddress(false)}
- async function createBooking(pro:any){if(!problem.trim())return Alert.alert('Describe the problem','Tell the professional what needs fixing.');if(!address.trim())return Alert.alert('Address needed','Enter your service address.');await saveAddress();const {error}=await supabase.from('bookings').insert({customer_id:session.user.id,service_type:selectedService,problem:offer?`${problem} (Offer: ${offer.title})`:problem,professional_id:pro.id,status:'requested',estimated_price:pro.hourly_rate||null,address,latitude:coords?.latitude||null,longitude:coords?.longitude||null});if(error)Alert.alert('Booking',error.message);else{setSelectedPro(null);setProblem('');setOffer(null);Alert.alert('Request sent','Your request was sent to the professional.');setTab('Bookings')}}
+ async function createBooking(pro:any){if(sendingNow)return;sendingNow=true;setSending(true);try{const {count}=await supabase.from('bookings').select('id',{count:'exact',head:true}).eq('customer_id',session.user.id).eq('professional_id',pro.id).eq('service_type',selectedService).in('status',['requested','matched']);if(count){setSelectedPro(null);setTab('Bookings');Alert.alert('Already sent','You already sent this request.')}else await placeBooking(pro)}catch{Alert.alert('Booking','Could not send. Check your internet and try again.')}finally{sendingNow=false;setSending(false)}}
+ async function placeBooking(pro:any){if(!problem.trim())return Alert.alert('Describe the problem','Tell the professional what needs fixing.');if(!address.trim())return Alert.alert('Address needed','Enter your service address.');await saveAddress();const {error}=await supabase.from('bookings').insert({customer_id:session.user.id,service_type:selectedService,problem:offer?`${problem} (Offer: ${offer.title})`:problem,professional_id:pro.id,status:'requested',estimated_price:pro.hourly_rate||null,address,latitude:coords?.latitude||null,longitude:coords?.longitude||null});if(error)Alert.alert('Booking',error.message);else{setSelectedPro(null);setProblem('');setOffer(null);Alert.alert('Request sent','Your request was sent to the professional.');setTab('Bookings')}}
  const query=search.trim().toLowerCase()
  const shown=query?services.filter(([,n])=>n.toLowerCase().includes(query)):showAll?services:services.slice(0,3)
  const jobs=popular.filter(j=>!query||`${j.name} ${j.service}`.toLowerCase().includes(query))
@@ -119,7 +125,7 @@ function CustomerApp({session,tab,setTab}:any){
  {tab==='Profile'&&<Fade key={tick}><Profile userId={session.user.id} email={session.user.email} onBookings={()=>setTab('Bookings')} onAddressSaved={setAddress}/></Fade>}
  </ScrollView>
  <SafeAreaView edges={['bottom']} style={{backgroundColor:C.card}}><Nav tab={tab} setTab={setTab} items={[['Home','home'],['Bookings','clipboard-text'],['Profile','account']]}/></SafeAreaView>
- {selectedPro&&<KeyboardAvoidingView behavior="padding" style={s.overlay}><View style={s.sheet}><View style={s.rowBetween}><Text style={s.title}>Book service</Text><TouchableOpacity onPress={()=>setSelectedPro(null)}><Icon name="close" size={26} color={C.muted}/></TouchableOpacity></View><View style={s.proCard}><Tile name={selectedService} size={48}/><View style={{flex:1}}><Text style={s.bold}>{selectedPro.business_name||'Professional'}</Text><Text style={s.muted}>★ {selectedPro.rating} • {selectedPro.jobs_completed} jobs</Text></View><Text style={s.price}>₹{selectedPro.hourly_rate||'—'}</Text></View><Input icon="tools" placeholder="What needs fixing?" value={problem} onChangeText={setProblem}/><Input icon="map-marker" placeholder="Service address / landmark" value={address} onChangeText={setAddress}/>{offer&&<Text style={s.offerNote}>First booking offer: {offer.title}</Text>}<Text style={s.muted}>{offer?'Booking charge: free on your first booking':'Booking charge: ₹29, paid with the work amount'}</Text><TouchableOpacity style={s.btn} onPress={()=>createBooking(selectedPro)}><Text style={s.btnText}>Request professional</Text></TouchableOpacity></View></KeyboardAvoidingView>}
+ {selectedPro&&<KeyboardAvoidingView behavior="padding" style={s.overlay}><View style={s.sheet}><View style={s.rowBetween}><Text style={s.title}>Book service</Text><TouchableOpacity onPress={()=>setSelectedPro(null)}><Icon name="close" size={26} color={C.muted}/></TouchableOpacity></View><View style={s.proCard}><Tile name={selectedService} size={48}/><View style={{flex:1}}><Text style={s.bold}>{selectedPro.business_name||'Professional'}</Text><Text style={s.muted}>★ {selectedPro.rating} • {selectedPro.jobs_completed} jobs</Text></View><Text style={s.price}>₹{selectedPro.hourly_rate||'—'}</Text></View><Input icon="tools" placeholder="What needs fixing?" value={problem} onChangeText={setProblem}/><Input icon="map-marker" placeholder="Service address / landmark" value={address} onChangeText={setAddress}/>{offer&&<Text style={s.offerNote}>First booking offer: {offer.title}</Text>}<Text style={s.muted}>{offer?'Booking charge: free on your first booking':'Booking charge: ₹29, paid with the work amount'}</Text><TouchableOpacity style={s.btn} onPress={()=>createBooking(selectedPro)}><Text style={s.btnText}>{sending?'Sending…':'Request professional'}</Text></TouchableOpacity></View></KeyboardAvoidingView>}
  {home&&offer&&!hideOffer&&<View style={s.popupWrap}><TouchableOpacity style={s.popupClose} onPress={()=>setHideOffer(true)}><Icon name="close" size={22} color={C.text}/></TouchableOpacity><View style={s.popup}><View style={s.popupTop}><Icon name="gift" size={72} color="#FFD166"/><Text style={s.popupKicker}>FIRST BOOKING OFFER</Text><Text style={s.popupTitle}>{offer.title}</Text></View><View style={s.popupBody}><Text style={s.popupMessage}>{offer.message}</Text>{!!offer.terms&&<Text style={s.popupTerms}>{offer.terms}</Text>}<TouchableOpacity style={s.btn} onPress={()=>setHideOffer(true)}><Text style={s.btnText}>Book a service</Text></TouchableOpacity></View></View></View>}
  </SafeAreaView>}
 
@@ -142,7 +148,7 @@ function Progress({status}:any){const at=trackAt[status]??0;return <View style={
 
 function Bookings({userId}:any){
  const [rows,setRows]=useState<any[]>([]),[ready,setReady]=useState(false),[view,setView]=useState('Active')
- useEffect(()=>{load();const t=setInterval(load,20000);return()=>clearInterval(t)},[userId])
+ useEffect(()=>{load();const t=setInterval(load,5000);return()=>clearInterval(t)},[userId])
  async function load(){const get=(cols:string)=>supabase.from('bookings').select(cols).eq('customer_id',userId).order('created_at',{ascending:false});let res:any=await get('*, professional_name');if(res.error)res=await get('*');if(!res.error)setRows(res.data||[]);setReady(true)}
  function cancel(r:any){Alert.alert('Cancel booking','Cancel this request?',[{text:'Keep it'},{text:'Cancel booking',onPress:async()=>{const {data,error}=await supabase.from('bookings').update({status:'cancelled'}).eq('id',r.id).in('status',['requested','matched','accepted']).select('id');if(error)Alert.alert('Booking',error.message);else if(!data?.length)Alert.alert('Booking','Your worker has already started. This booking cannot be cancelled now.');load()}}])}
  const past=(r:any)=>['completed','cancelled'].includes(r.status)
@@ -307,7 +313,7 @@ function travelMinutes(a:number,b:number,c:number,d:number){const r=(x:number)=>
 
 function ProfessionalJobs({userId,onChange}:any){
  const [rows,setRows]=useState<any[]>([]),[view,setView]=useState('New'),[asking,setAsking]=useState(''),[suggest,setSuggest]=useState(0),[closing,setClosing]=useState(''),[amount,setAmount]=useState(''),[ready,setReady]=useState(false)
- useEffect(()=>{load();const t=setInterval(load,20000);return()=>clearInterval(t)},[userId])
+ useEffect(()=>{load();const t=setInterval(load,5000);return()=>clearInterval(t)},[userId])
  async function load(){const {data,error}=await supabase.from('bookings').select('*').eq('professional_id',userId).order('created_at',{ascending:false});if(!error)setRows(data||[]);setReady(true)}
  async function askTime(r:any){setAsking(r.id);setSuggest(0);if(!r.latitude||!r.longitude)return;try{const perm=await Location.requestForegroundPermissionsAsync();if(perm.status!=='granted')return;const {coords}=await Location.getCurrentPositionAsync({});setSuggest(travelMinutes(coords.latitude,coords.longitude,r.latitude,r.longitude))}catch{}}
  async function setStatus(id:string,status:string,minutes?:number,paid?:number){const changes:any={status};if(paid!==undefined){changes.final_price=paid}if(minutes)changes.eta_at=new Date(Date.now()+minutes*60000).toISOString();const {error}=await supabase.from('bookings').update(changes).eq('id',id);if(!error){setAsking('');setClosing('')}if(error)Alert.alert('Job',error.message);else{if(status==='accepted')setView('Active');load();onChange()}}
@@ -341,7 +347,7 @@ function ProfessionalProfile({userId}:any){const [p,setP]=useState<any>({}),[sel
  <Text style={[s.muted,{marginTop:8}]}>Take your selfie with the camera first, then choose it here. Only NextFix admins and you can open these photos.</Text></>}
  <Text style={s.section}>Services offered</Text><View style={s.cats}>{services.map(([,name])=><TouchableOpacity key={name} style={s.cat} onPress={()=>setSelected(v=>v.includes(name)?v.filter(x=>x!==name):[...v,name])}><View style={[s.pick,selected.includes(name)&&s.pickOn]}><Tile name={name}/></View><Text style={s.catText} numberOfLines={1} adjustsFontSizeToFit>{name}</Text></TouchableOpacity>)}</View><TouchableOpacity style={s.btn} onPress={save}><Text style={s.btnText}>{saving?'Saving…':'Save & submit for verification'}</Text></TouchableOpacity></>}
 
-function AdminApp({session,tab,setTab}:any){return <SafeAreaView style={s.app}><StatusBar style="dark"/><ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled"><Text style={s.brand}>Next<Text style={{color:C.primary}}>Fix</Text> Admin</Text>{tab==='Admin'&&<AdminVerification/>}{tab==='Prices'&&<AdminPrices/>}{tab==='Profile'&&<Profile userId={session.user.id} email={session.user.email}/>}</ScrollView><Nav tab={tab} setTab={setTab} items={[['Admin','shield-check'],['Prices','tag'],['Profile','account']]}/></SafeAreaView>}
+function AdminApp({session,tab,setTab}:any){return <SafeAreaView style={s.app}><StatusBar style="dark"/><ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled"><Text style={s.brand}>Next<Text style={{color:C.primary}}>Fix</Text> Admin</Text>{tab==='Admin'&&<><AdminHome/><AdminVerification/></>}{tab==='Prices'&&<AdminPrices/>}{tab==='Profile'&&<Profile userId={session.user.id} email={session.user.email}/>}</ScrollView><Nav tab={tab} setTab={setTab} items={[['Admin','shield-check'],['Prices','tag'],['Profile','account']]}/></SafeAreaView>}
 
 function AdminPrices(){
  const [rows,setRows]=useState<any[]>([]),[name,setName]=useState(''),[service,setService]=useState('Plumbing'),[price,setPrice]=useState('')

@@ -1,7 +1,8 @@
 import React,{useState} from 'react'
-import {Modal,ScrollView,StyleSheet,Text,TouchableOpacity,View} from 'react-native'
+import {Linking,Modal,ScrollView,StyleSheet,Text,TouchableOpacity,View} from 'react-native'
 import {SafeAreaView} from 'react-native-safe-area-context'
 
+const WEB='https://ridersohaib946-bit.github.io/Nextfix/'
 const mail='Nextfixsupport.co@gmail.com'
 const privacy=[
  ['What we collect','Name, phone, email, address, city, PIN code, gender if you give it, location, and booking details. Workers also give work details, ID document photos and a selfie.'],
@@ -20,7 +21,7 @@ const pros=[
  ['Leaving','Pay all dues before you delete your account. Deleting it does not cancel money you owe.']]
 
 export function Policies({worker,signup}:{worker?:boolean,signup?:boolean}){
- const [open,setOpen]=useState('')
+ const open:string='',setOpen=(n:string)=>{if(n)Linking.openURL(WEB+(n==='Privacy Policy'?'privacy':worker?'worker-terms':'terms')+'.html')}
  const pages:any={'Privacy Policy':privacy,[worker?'Worker Terms':'Terms and Refunds']:worker?pros:customer}
  return <View>
   {signup?<Text style={s.note}>By continuing, you agree to our <Text style={s.linkText} onPress={()=>setOpen(worker?'Worker Terms':'Terms and Refunds')}>Terms & Conditions</Text> and <Text style={s.linkText} onPress={()=>setOpen('Privacy Policy')}>Privacy Policy</Text></Text>

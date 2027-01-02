@@ -5,10 +5,19 @@ import {SafeAreaView} from 'react-native-safe-area-context'
 const WEB='https://ridersohaib946-bit.github.io/Nextfix/'
 const mail='Nextfixsupport.co@gmail.com'
 const privacy=[
- ['What we collect','Name, phone, email, address, city, PIN code, gender if you give it, location, and booking details. Workers also give work details, ID document photos and a selfie.'],
- ['Why we use it','To create your account, find nearby workers, carry out bookings, show arrival time, verify workers and calculate dues.'],
- ['Who sees it','The customer and worker on a booking see the details needed to do the job, such as name, phone and address. NextFix admins can see account and verification details. We do not sell your data. Our database provider, Supabase, stores it for us. We may share it when the law requires.'],
- ['Your choices','You can edit your details, turn off location permission, or delete your account from Profile. To ask for your data or ID photos to be removed, email us. Some records may be kept where the law requires.']]
+ ['Last updated: 2 January 2027','Your privacy matters to NextFix ("NextFix", "we", "us"). This Policy explains what information we collect when you use the NextFix app, why we need it, who can see it and what choices you have. "You" means a customer or a worker.'],
+ ['1. Your acceptance','By creating an account or using NextFix, you agree to the collection and use of information as described here. If you do not agree, please do not use the app.'],
+ ['2. Information you give us','Account: name, email and mobile number. Your password is handled by our sign-in provider and we cannot read it. Profile: other phone number, gender, city, PIN code and address. Bookings: service, problem description, address and amount. Workers: business name, experience, service area, rate, ID type and number details you enter, ID photos and a selfie. Payments of dues: amount and UTR number.'],
+ ['3. Location','With your permission, we read your location to fill your address, find nearby workers, give directions and estimate arrival time. You can turn this off in your phone settings. Some features may then not work.'],
+ ['4. How we use information','To run your account, connect customers with workers, manage bookings, verify workers, calculate commission and dues, give support, prevent fraud and misuse, and meet legal duties.'],
+ ['5. Who can see it','A customer and the assigned worker see the details needed for the job. Customers may see a worker\'s business name, rating and rate. NextFix admins can see account, booking, payment and verification details. We do not sell your information or show third-party ads.'],
+ ['6. Service providers and authorities','Supabase stores our data and handles sign-in. Your phone\'s location, map and UPI apps follow their own privacy policies. We may disclose information when the law, a court or a government authority requires it.'],
+ ['7. Security','Data travels over an encrypted connection and access is restricted by account. ID photos are kept in private storage. No system is completely secure, so keep your password private.'],
+ ['8. How long we keep it','We keep information while your account is active and as long as needed for bookings, dues, disputes and legal duties.'],
+ ['9. Your rights','You can view and edit your details, withdraw location permission, ask for a copy or correction of your data, ask us to erase it, or delete your account from Profile. Email us to ask for ID photos to be removed. Some records may be retained where the law requires.'],
+ ['10. Children','NextFix is only for people aged 18 or older. We do not knowingly collect information from children.'],
+ ['11. Changes','We may update this Policy. The new version will appear in the app with a new date.'],
+ ['12. Complaints','Email us with your concern. We aim to reply within 7 days and to resolve it within 30 days.']]
 const customer=[
  ['Using NextFix','You must be 18 or older. Give correct details and treat workers with respect. NextFix connects you with independent workers.'],
  ['Payment','Pay the worker by cash or UPI after the work is done. Agree the work amount before work starts.'],
